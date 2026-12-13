@@ -1,0 +1,38 @@
+name: Build renderers (experimental)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  mobileglues:
+    runs-on: macos-latest
+    steps:
+      - name: Get MobileGlues
+        run: git clone --depth 1 --recursive https://github.com/MobileGL-Dev/MobileGlues.git
+
+      - name: Configure for iOS arm64
+        run: |
+          SDKPATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          cmake -S MobileGlues/MobileGlues-cpp -B build-mg \
+            -DMACOS=1 \
+            -DCMAKE_CROSSCOMPILING=true \
+            -DCMAKE_SYSTEM_NAME=Darwin \
+            -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+            -DCMAKE_OSX_SYSROOT="$SDKPATH" \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DCMAKE_C_FLAGS="-arch arm64"
+
+      - name: Build
+        run: cmake --build build-mg --config RelWithDebInfo -j 4 --target mobileglues
+
+      - name: Collect output
+        run: |
+          mkdir -p out
+          find build-mg -name "libmobileglues*.dylib" -exec cp {} out/ \;
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libmobileglues
+          path: out
